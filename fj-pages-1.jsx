@@ -5,6 +5,7 @@ function HomePage({ year, month, day, setDate, onNav, onOpenEntry }) {
   const key = dateKey(year, month, day);
   const entry = ENTRIES[key];
   const dn = dayName(year, month, day);
+  const isToday = year === TODAY.y && month === TODAY.m && day === TODAY.d;
 
   return (
     <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column" }}>
@@ -12,7 +13,10 @@ function HomePage({ year, month, day, setDate, onNav, onOpenEntry }) {
         kicker={dn}
         title={`${MONTH_NAMES[month]} ${day}`}
         left={<IconBtn>⌕</IconBtn>}
-        right={<IconBtn>⋯</IconBtn>}
+        right={isToday
+          ? <IconBtn>⋯</IconBtn>
+          : <TodayBtn onClick={() => setDate(TODAY.y, TODAY.m, TODAY.d)} />
+        }
       />
       <div style={{ padding: "8px 0 16px" }}>
         <DateStrip year={year} month={month} day={day} onPick={setDate} />
@@ -161,13 +165,22 @@ function CalendarPage({ year, month, day, setDate, onNav }) {
   for (let i = 0; i < offset; i++) cells.push(null);
   for (let d = 1; d <= daysInMonth; d++) cells.push(d);
 
+  const onThisMonth = viewMonth === TODAY.m && viewYear === TODAY.y;
+  const goToToday = () => {
+    setViewMonth(TODAY.m); setViewYear(TODAY.y);
+    setDate(TODAY.y, TODAY.m, TODAY.d);
+  };
+
   return (
     <div style={{ flex: 1, overflow: "auto", display: "flex", flexDirection: "column" }}>
       <TopBar
         kicker="Calendar"
         title={`${MONTH_NAMES[viewMonth]} ${viewYear}`}
         left={<IconBtn onClick={() => { if (viewMonth === 0) { setViewMonth(11); setViewYear(viewYear-1); } else setViewMonth(viewMonth-1); }}>‹</IconBtn>}
-        right={<IconBtn onClick={() => { if (viewMonth === 11) { setViewMonth(0); setViewYear(viewYear+1); } else setViewMonth(viewMonth+1); }}>›</IconBtn>}
+        right={onThisMonth
+          ? <IconBtn onClick={() => { if (viewMonth === 11) { setViewMonth(0); setViewYear(viewYear+1); } else setViewMonth(viewMonth+1); }}>›</IconBtn>
+          : <TodayBtn onClick={goToToday} />
+        }
       />
 
       {/* stats strip */}

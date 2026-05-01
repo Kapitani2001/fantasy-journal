@@ -110,12 +110,12 @@ const TopBar = ({ left, title, kicker, right }) => (
     display: "flex", alignItems: "center", justifyContent: "space-between", gap: 12,
     position: "relative", zIndex: 5,
   }}>
-    <div style={{ width: 36 }}>{left}</div>
-    <div style={{ flex: 1, textAlign: "center" }}>
+    <div style={{ minWidth: 36, display: "flex", justifyContent: "flex-start" }}>{left}</div>
+    <div style={{ flex: 1, textAlign: "center", minWidth: 0 }}>
       {kicker && <div style={{ fontSize: 10, letterSpacing: 1.6, color: P.lilac, fontWeight: 600, textTransform: "uppercase" }}>{kicker}</div>}
       {title && <div style={{ fontFamily: F.display, fontStyle: "italic", fontSize: 22, color: P.ink, lineHeight: 1.1 }}>{title}</div>}
     </div>
-    <div style={{ width: 36, display: "flex", justifyContent: "flex-end" }}>{right}</div>
+    <div style={{ minWidth: 36, display: "flex", justifyContent: "flex-end" }}>{right}</div>
   </div>
 );
 
@@ -129,62 +129,108 @@ const IconBtn = ({ children, onClick, style = {} }) => (
   }}>{children}</button>
 );
 
-// Date strip — moon phase
+// Date strip — week of the selected day (Mon–Sun), stable cells animate smoothly
 const DateStrip = ({ year, month, day, onPick }) => {
-  const range = [];
-  const date = new Date(year, month, day);
-  for (let i = -3; i <= 3; i++) {
-    const d = new Date(date);
-    d.setDate(date.getDate() + i);
+  // Anchor on the Monday of the week containing the selected day
+  const sel = new Date(year, month, day);
+  const dow = (sel.getDay() + 6) % 7; // Mon=0..Sun=6
+  const monday = new Date(sel);
+  monday.setDate(sel.getDate() - dow);
+
+  const cells = [];
+  for (let i = 0; i < 7; i++) {
+    const d = new Date(monday);
+    d.setDate(monday.getDate() + i);
     const k = dateKey(d.getFullYear(), d.getMonth(), d.getDate());
-    range.push({ y: d.getFullYear(), m: d.getMonth(), d: d.getDate(), key: k, hasEntry: !!ENTRIES[k] });
+    cells.push({
+      y: d.getFullYear(), m: d.getMonth(), d: d.getDate(),
+      key: k, hasEntry: !!ENTRIES[k],
+    });
   }
+
+  const todayKey = dateKey(TODAY.y, TODAY.m, TODAY.d);
+  const ease = "0.35s cubic-bezier(0.4, 0, 0.2, 1)";
+
   return (
-    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 6, padding: "0 16px" }}>
-      {range.map((day_) => {
-        const isActive = day_.d === day && day_.m === month;
-        const dist = Math.abs(day_.d - day);
-        const size = isActive ? 56 : Math.max(24, 40 - dist * 3);
+    <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "space-between", gap: 6, padding: "0 16px", height: 86 }}>
+      {cells.map((c) => {
+        const isActive = c.y === year && c.m === month && c.d === day;
+        const isToday = c.key === todayKey;
         return (
-          <button key={day_.key} onClick={() => onPick(day_.y, day_.m, day_.d)} style={{
+          <button key={c.key} onClick={() => onPick(c.y, c.m, c.d)} style={{
             background: "none", border: "none", padding: 0, cursor: "pointer",
             display: "flex", flexDirection: "column", alignItems: "center", gap: 4, flex: 1,
+            WebkitTapHighlightColor: "transparent",
           }}>
-            <div style={{ fontSize: 9, letterSpacing: 1, color: isActive ? P.lilac : P.inkFaint, fontWeight: 600, marginBottom: 2 }}>
-              {dayShort(day_.y, day_.m, day_.d)}
+            <div style={{
+              fontSize: 9, letterSpacing: 1,
+              color: isActive ? P.lilac : P.inkFaint,
+              fontWeight: 600, marginBottom: 2,
+              transition: `color ${ease}`,
+            }}>
+              {dayShort(c.y, c.m, c.d)}
             </div>
             <div style={{
-              width: size, height: size, borderRadius: "50%",
+              width: 44, height: 44, borderRadius: "50%",
               display: "flex", alignItems: "center", justifyContent: "center",
               position: "relative",
               background: isActive
                 ? `radial-gradient(circle at 35% 35%, ${P.moon}, ${P.lilac})`
-                : day_.hasEntry ? P.lilac + "26" : P.plum,
+                : c.hasEntry ? P.lilac + "26" : P.plum,
               boxShadow: isActive ? `0 0 24px ${P.lilac}aa, 0 0 8px ${P.moon}` : "none",
-              border: !isActive ? `1px solid ${P.violet}` : "none",
-              transition: "all 0.35s cubic-bezier(0.4, 0, 0.2, 1)",
+              border: isActive
+                ? "1px solid transparent"
+                : `1px solid ${isToday ? P.lilac : P.violet}`,
+              transform: isActive ? "scale(1.22)" : "scale(1)",
+              transition: `background ${ease}, box-shadow ${ease}, border-color ${ease}, transform ${ease}`,
             }}>
               {isActive && (
-                <div style={{ position: "absolute", top: 5, right: 7, width: size*0.55, height: size*0.55, borderRadius: "50%", background: P.bg, opacity: 0.18 }} />
+                <div style={{
+                  position: "absolute", top: 4, right: 6,
+                  width: 22, height: 22, borderRadius: "50%",
+                  background: P.bg, opacity: 0.18,
+                  pointerEvents: "none",
+                }} />
               )}
               <span style={{
                 fontFamily: isActive ? F.display : F.ui,
                 fontStyle: isActive ? "italic" : "normal",
-                fontSize: isActive ? 22 : 13,
+                fontSize: isActive ? 18 : 13,
                 fontWeight: isActive ? 600 : 500,
                 color: isActive ? P.bgDeep : P.inkDim,
                 position: "relative", zIndex: 2,
-              }}>{day_.d}</span>
+                transition: `color ${ease}`,
+              }}>{c.d}</span>
             </div>
-            {day_.hasEntry && !isActive && (
-              <div style={{ width: 4, height: 4, borderRadius: "50%", background: P.lilac, marginTop: 2 }} />
-            )}
+            <div style={{
+              width: 4, height: 4, borderRadius: "50%",
+              background: P.lilac,
+              opacity: c.hasEntry && !isActive ? 1 : 0,
+              marginTop: 2,
+              transition: `opacity ${ease}`,
+            }} />
           </button>
         );
       })}
     </div>
   );
 };
+
+// Reusable "Today" pill — appears when active date isn't today
+const TodayBtn = ({ onClick }) => (
+  <button onClick={onClick} style={{
+    height: 36, padding: "0 12px", borderRadius: 12,
+    background: P.plum, border: `1px solid ${P.lilac}66`,
+    color: P.lilac, cursor: "pointer",
+    fontSize: 12, fontWeight: 600, letterSpacing: 0.4,
+    display: "flex", alignItems: "center", gap: 5,
+    fontFamily: F.ui,
+    WebkitTapHighlightColor: "transparent",
+  }}>
+    <span style={{ fontSize: 13, lineHeight: 1 }}>↺</span>
+    <span>Today</span>
+  </button>
+);
 
 const Tag = ({ children, color = P.lilac }) => (
   <span style={{
@@ -205,4 +251,4 @@ const Scene = ({ name, w = 600, h = 280 }) => {
   }
 };
 
-Object.assign(window, { PhoneShell, StatusBar, BottomNav, TopBar, IconBtn, DateStrip, Tag, Scene });
+Object.assign(window, { PhoneShell, StatusBar, BottomNav, TopBar, IconBtn, DateStrip, TodayBtn, Tag, Scene });
